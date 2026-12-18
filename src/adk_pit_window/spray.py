@@ -1,12 +1,23 @@
-from dataclasses import dataclass
 from enum import StrEnum
 from math import atan, sqrt
+from typing import Annotated
+
+from pydantic import Field
+from pydantic.dataclasses import dataclass
 
 MIN_DELTA_T = 2.0
-IDEAL_MAX_DELTA_T = 8.0
 MAX_DELTA_T = 10.0
 MIN_WIND_KMH = 3.0
 MAX_WIND_KMH = 10.0
+MAX_TEMPERATURE_C = 30.0
+MIN_RELATIVE_HUMIDITY_PCT = 50.0
+
+NOT_ASSESSED = (
+    "thermal_inversion",
+    "rain_forecast",
+    "product_label",
+    "buffer_zone",
+)
 
 
 class Verdict(StrEnum):
@@ -17,17 +28,9 @@ class Verdict(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Weather:
-    temperature_c: float
-    relative_humidity_pct: float
-    wind_speed_kmh: float
-
-    def __post_init__(self) -> None:
-        if not -20 <= self.temperature_c <= 50:
-            raise ValueError("temperature_c must be between -20 and 50")
-        if not 5 <= self.relative_humidity_pct <= 99:
-            raise ValueError("relative_humidity_pct must be between 5 and 99")
-        if self.wind_speed_kmh < 0:
-            raise ValueError("wind_speed_kmh must not be negative")
+    temperature_c: Annotated[float, Field(ge=-20, le=50)]
+    relative_humidity_pct: Annotated[float, Field(ge=5, le=99)]
+    wind_speed_kmh: Annotated[float, Field(ge=0, le=150)]
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,13 +65,16 @@ def assess(weather: Weather) -> SprayAssessment:
         blockers.append("delta_t_too_low")
     elif delta_t > MAX_DELTA_T:
         blockers.append("delta_t_too_high")
-    elif delta_t > IDEAL_MAX_DELTA_T:
-        warnings.append("delta_t_marginal")
 
     if weather.wind_speed_kmh < MIN_WIND_KMH:
         blockers.append("wind_too_low")
     elif weather.wind_speed_kmh > MAX_WIND_KMH:
         blockers.append("wind_too_high")
+
+    if weather.temperature_c > MAX_TEMPERATURE_C:
+        warnings.append("temperature_too_high")
+    if weather.relative_humidity_pct < MIN_RELATIVE_HUMIDITY_PCT:
+        warnings.append("humidity_too_low")
 
     if blockers:
         verdict = Verdict.NO_GO
