@@ -63,12 +63,12 @@ def check_weather_spray_window(
     missing one: ask for it.
 
     Args:
-        temperature_c: Air temperature in degrees Celcius.
+        temperature_c: Air temperature in degrees Celsius.
         relative_humidity_pct: Relative humidity as a percentage, such as 65.
         wind_speed_kmh: Wind speed in km/h. Convert it first if given in m/s.
 
     Returns:
-        The veridict ("go", "caution" or "no_go"), the reasons behind it, the
+        The verdict ("go", "caution" or "no_go"), the reasons behind it, the
         weather used and which factors were not assessed.
     """
     try:
