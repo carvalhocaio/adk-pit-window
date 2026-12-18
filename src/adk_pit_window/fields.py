@@ -2,10 +2,13 @@ from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from astral import Observer
+
 from .spray import Weather
 
 DATA_SOURCE = "fictional_demo"
 FARM_TIMEZONE = ZoneInfo("America/Cuiaba")
+FARM_LOCATION = Observer(latitude=-15.56, longitude=-54.30)
 
 
 @dataclass(frozen=True, slots=True)
