@@ -3,7 +3,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from .fields import field_ids, find_reading
+from .fields import DATA_SOURCE, field_ids, find_reading
 from .spray import NOT_ASSESSED, Weather, assess
 
 
@@ -48,6 +48,7 @@ def check_field_spray_window(field_id: str) -> dict[str, Any]:
         )
     return _success(reading.weather) | {
         "observed_at": reading.observed_at.isoformat(),
+        "data_source": DATA_SOURCE,
     }
 
 

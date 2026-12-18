@@ -26,6 +26,7 @@ def test_check_field_returns_verdict(field_id: str, verdict: str) -> None:
     assert result["verdict"] == verdict
     assert result["observed_at"].endswith("-04:00")
     assert "thermal_inversion" in result["not_assessed"]
+    assert result["data_source"] == "fictional_demo"
 
 
 def test_unknown_field_tells_the_model_what_exists() -> None:

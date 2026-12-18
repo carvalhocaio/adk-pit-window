@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 
 from .spray import Weather
 
+DATA_SOURCE = "fictional_demo"
 FARM_TIMEZONE = ZoneInfo("America/Cuiaba")
 
 
