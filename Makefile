@@ -1,4 +1,4 @@
-.PHONY: help sync install hooks hooks-run test lint lint-fix format format-check typecheck audit ci check clean
+.PHONY: help sync install hooks hooks-run run web test lint lint-fix format format-check typecheck audit ci check clean
 
 help: ## Lists all available Makefile commands
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -13,6 +13,12 @@ hooks: ## Installs the pre-commit hooks into .git/hooks
 
 hooks-run: ## Runs all pre-commit hooks against all files
 	uv run pre-commit run --all-files
+
+run: ## Chats with the agent in the terminal
+	uv run adk run src/adk_pit_window
+
+web: ## Starts the ADK dev UI on localhost
+	uv run adk web src
 
 test: ## Runs the test suite with pytest
 	uv run pytest
