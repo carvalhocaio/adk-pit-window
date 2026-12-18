@@ -1,7 +1,14 @@
 import pytest
 from pydantic import ValidationError
 
-from adk_pit_window.spray import Verdict, Weather, assess, wet_bulb_c
+from adk_pit_window.spray import (
+    Verdict,
+    Weather,
+    assess,
+    delta_t_c,
+    has_suitable_air,
+    wet_bulb_c,
+)
 
 
 def test_wet_bulb_matches_stull_reference_value() -> None:
@@ -49,3 +56,17 @@ def test_inversion_risk_downgrades_go_to_caution() -> None:
 
     assert result.verdict is Verdict.CAUTION
     assert result.reasons == ("inversion_risk",)
+
+
+@pytest.mark.parametrize(
+    ("temperature_c", "relative_humidity_pct", "expected"),
+    [(26, 65, True), (32, 60, False), (28, 45, False), (22, 95, False)],
+)
+def test_suitable_air_ignores_wind(
+    temperature_c: float, relative_humidity_pct: float, expected: bool
+) -> None:
+    assert has_suitable_air(temperature_c, relative_humidity_pct) is expected
+
+
+def test_delta_t_accepts_saturated_air_from_reanalysis() -> None:
+    assert delta_t_c(20, 99.79) < 1

@@ -52,12 +52,21 @@ def wet_bulb_c(temperature_c: float, relative_humidity_pct: float) -> float:
     )
 
 
-def assess(weather: Weather, *, inversion_risk: bool) -> SprayAssessment:
-    delta_t = round(
-        weather.temperature_c
-        - wet_bulb_c(weather.temperature_c, weather.relative_humidity_pct),
-        1,
+def delta_t_c(temperature_c: float, relative_humidity_pct: float) -> float:
+    humidity = min(max(relative_humidity_pct, 5), 99)
+    return round(temperature_c - wet_bulb_c(temperature_c, humidity), 1)
+
+
+def has_suitable_air(temperature_c: float, relative_humidity_pct: float) -> bool:
+    return (
+        MIN_DELTA_T <= delta_t_c(temperature_c, relative_humidity_pct) <= MAX_DELTA_T
+        and temperature_c <= MAX_TEMPERATURE_C
+        and relative_humidity_pct >= MIN_RELATIVE_HUMIDITY_PCT
     )
+
+
+def assess(weather: Weather, *, inversion_risk: bool) -> SprayAssessment:
+    delta_t = delta_t_c(weather.temperature_c, weather.relative_humidity_pct)
     blockers: list[str] = []
     warnings: list[str] = []
 
