@@ -4,6 +4,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from .climatology import typical_hours
 from .fields import (
     DATA_SOURCE,
     FARM_LOCATION,
@@ -12,7 +13,10 @@ from .fields import (
     find_reading,
 )
 from .inversion import has_inversion_risk
+from .nasa_power import NasaPowerError, fetch_month_history
 from .spray import NOT_ASSESSED, Weather, assess
+
+HISTORY_YEARS = 10
 
 
 def _success(weather: Weather, moment: datetime) -> dict[str, Any]:
@@ -112,4 +116,41 @@ def check_weather_spray_window(
         )
     return _success(weather, moment) | {
         "evaluated_for": moment.isoformat(timespec="minutes"),
+    }
+
+
+async def get_typical_spray_hours(month: int) -> dict[str, Any]:
+    """Shows which daytime hours usually have suitable air for spraying in a month.
+
+    Uses ten years of NASA regional history for the farm. Call this for planning
+    questions about a month or season. It is not a forecast and never authorizes
+    spraying.
+
+    Args:
+        month: Month number, from 1 to 12.
+
+    Returns:
+        For each hour from 6 to 17, the percentage of past days with temperature,
+        humidity and Delta T inside the limits, and whether that hour has inversion
+        risk. Wind is not part of the percentage.
+    """
+    if month not in range(1, 13):
+        return _error("month: use a number from 1 to 12.")
+    now = _farm_now()
+    years = range(now.year - HISTORY_YEARS, now.year)
+    try:
+        samples = await fetch_month_history(FARM_LOCATION, month, years)
+    except NasaPowerError as error:
+        return _error(f"{error}. Try again in a few minutes.")
+    reference_day = datetime(now.year, month, 15, tzinfo=FARM_TIMEZONE)
+    return {
+        "status": "success",
+        "month": month,
+        "period": f"{years[0]}-{years[-1]}",
+        "hours": [
+            asdict(hour)
+            for hour in typical_hours(samples, reference_day, FARM_LOCATION)
+        ],
+        "data_source": "NASA POWER, regional average, not a field measurement",
+        "not_assessed": ["wind", *NOT_ASSESSED],
     }

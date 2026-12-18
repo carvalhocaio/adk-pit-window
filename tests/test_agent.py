@@ -54,4 +54,5 @@ def test_model_receives_every_tool() -> None:
         "list_fields",
         "check_field_spray_window",
         "check_weather_spray_window",
+        "get_typical_spray_hours",
     }

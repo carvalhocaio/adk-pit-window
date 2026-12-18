@@ -7,9 +7,11 @@ from google.adk.tools import FunctionTool
 
 from adk_pit_window import tools
 from adk_pit_window.fields import FARM_TIMEZONE
+from adk_pit_window.nasa_power import AirSample, NasaPowerError
 from adk_pit_window.tools import (
     check_field_spray_window,
     check_weather_spray_window,
+    get_typical_spray_hours,
     list_fields,
 )
 
@@ -81,3 +83,40 @@ def test_invalid_local_time_becomes_an_error_for_the_model() -> None:
 
     assert result["status"] == "error"
     assert "HH:MM" in result["error_message"]
+
+
+def test_typical_hours_rejects_an_invalid_month() -> None:
+    result = asyncio.run(get_typical_spray_hours(13))
+
+    assert result["status"] == "error"
+
+
+def test_typical_hours_reports_years_and_limits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fake_history(*_: object) -> list[AirSample]:
+        return [AirSample(8, 26, 65), AirSample(8, 33, 30)]
+
+    monkeypatch.setattr(tools, "fetch_month_history", fake_history)
+
+    result = asyncio.run(get_typical_spray_hours(5))
+
+    assert result["period"] == "2016-2025"
+    assert result["hours"] == [
+        {"hour": 8, "suitable_air_pct": 50, "inversion_risk": False}
+    ]
+    assert "wind" in result["not_assessed"]
+
+
+def test_typical_hours_turns_an_outage_into_an_error_for_the_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def outage(*_: object) -> list[AirSample]:
+        raise NasaPowerError("NASA POWER request failed for 2025-05")
+
+    monkeypatch.setattr(tools, "fetch_month_history", outage)
+
+    result = asyncio.run(get_typical_spray_hours(5))
+
+    assert result["status"] == "error"
+    assert "2025-05" in result["error_message"]
