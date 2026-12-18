@@ -52,7 +52,7 @@ def wet_bulb_c(temperature_c: float, relative_humidity_pct: float) -> float:
     )
 
 
-def assess(weather: Weather) -> SprayAssessment:
+def assess(weather: Weather, *, inversion_risk: bool) -> SprayAssessment:
     delta_t = round(
         weather.temperature_c
         - wet_bulb_c(weather.temperature_c, weather.relative_humidity_pct),
@@ -75,6 +75,8 @@ def assess(weather: Weather) -> SprayAssessment:
         warnings.append("temperature_too_high")
     if weather.relative_humidity_pct < MIN_RELATIVE_HUMIDITY_PCT:
         warnings.append("humidity_too_low")
+    if inversion_risk:
+        warnings.append("inversion_risk")
 
     if blockers:
         verdict = Verdict.NO_GO

@@ -1,14 +1,23 @@
 import asyncio
+from datetime import datetime
 from typing import Any
 
 import pytest
 from google.adk.tools import FunctionTool
 
+from adk_pit_window import tools
+from adk_pit_window.fields import FARM_TIMEZONE
 from adk_pit_window.tools import (
     check_field_spray_window,
     check_weather_spray_window,
     list_fields,
 )
+
+
+@pytest.fixture(autouse=True)
+def mid_morning(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = datetime(2026, 5, 20, 9, 0, tzinfo=FARM_TIMEZONE)
+    monkeypatch.setattr(tools, "_farm_now", lambda: now)
 
 
 def test_list_fields() -> None:
@@ -55,3 +64,20 @@ def test_adk_runs_the_tool_with_model_arguments() -> None:
     )
 
     assert result["verdict"] == "go"
+
+
+@pytest.mark.parametrize(
+    ("local_time", "verdict"),
+    [(None, "go"), ("10:00", "go"), ("00:15", "caution"), ("17:00", "caution")],
+)
+def test_time_of_day_changes_the_verdict(local_time: str | None, verdict: str) -> None:
+    result = check_weather_spray_window(26, 65, 6, local_time)
+
+    assert result["verdict"] == verdict
+
+
+def test_invalid_local_time_becomes_an_error_for_the_model() -> None:
+    result = check_weather_spray_window(26, 65, 6, "5 da tarde")
+
+    assert result["status"] == "error"
+    assert "HH:MM" in result["error_message"]

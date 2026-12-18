@@ -1,14 +1,24 @@
 from dataclasses import asdict
+from datetime import datetime
 from typing import Any
 
 from pydantic import ValidationError
 
-from .fields import DATA_SOURCE, field_ids, find_reading
+from .fields import (
+    DATA_SOURCE,
+    FARM_LOCATION,
+    FARM_TIMEZONE,
+    field_ids,
+    find_reading,
+)
+from .inversion import has_inversion_risk
 from .spray import NOT_ASSESSED, Weather, assess
 
 
-def _success(weather: Weather) -> dict[str, Any]:
-    assessment = assess(weather)
+def _success(weather: Weather, moment: datetime) -> dict[str, Any]:
+    assessment = assess(
+        weather, inversion_risk=has_inversion_risk(moment, FARM_LOCATION)
+    )
     return {
         "status": "success",
         "verdict": assessment.verdict.value,
@@ -21,6 +31,18 @@ def _success(weather: Weather) -> dict[str, Any]:
 
 def _error(message: str) -> dict[str, Any]:
     return {"status": "error", "error_message": message}
+
+
+def _farm_now() -> datetime:
+    return datetime.now(FARM_TIMEZONE)
+
+
+def _resolve_moment(local_time: str | None) -> datetime:
+    now = _farm_now()
+    if local_time is None:
+        return now
+    parsed = datetime.strptime(local_time, "%H:%M")
+    return now.replace(hour=parsed.hour, minute=parsed.minute, second=0, microsecond=0)
 
 
 def list_fields() -> dict[str, Any]:
@@ -46,7 +68,7 @@ def check_field_spray_window(field_id: str) -> dict[str, Any]:
         return _error(
             f"Unknown field '{field_id}'. Available fields: {', '.join(field_ids())}."
         )
-    return _success(reading.weather) | {
+    return _success(reading.weather, reading.observed_at) | {
         "observed_at": reading.observed_at.isoformat(),
         "data_source": DATA_SOURCE,
     }
@@ -56,6 +78,7 @@ def check_weather_spray_window(
     temperature_c: float,
     relative_humidity_pct: float,
     wind_speed_kmh: float,
+    local_time: str | None = None,
 ) -> dict[str, Any]:
     """Checks the spray window for weather values informed by the user.
 
@@ -66,11 +89,17 @@ def check_weather_spray_window(
         temperature_c: Air temperature in degrees Celsius.
         relative_humidity_pct: Relative humidity as a percentage, such as 65.
         wind_speed_kmh: Wind speed in km/h. Convert it first if given in m/s.
+        local_time: Farm local time of the values today, as 24-hour "HH:MM".
+            Omit it when the values are from right now.
 
     Returns:
         The verdict ("go", "caution" or "no_go"), the reasons behind it, the
-        weather used and which factors were not assessed.
+        weather used, the time evaluated and which factors were not assessed.
     """
+    try:
+        moment = _resolve_moment(local_time)
+    except ValueError:
+        return _error('local_time: use the 24-hour "HH:MM" format, such as "14:30".')
     try:
         weather = Weather(
             temperature_c=temperature_c,
@@ -81,4 +110,6 @@ def check_weather_spray_window(
         return _error(
             "; ".join(f"{issue['loc'][0]}: {issue['msg']}" for issue in error.errors())
         )
-    return _success(weather)
+    return _success(weather, moment) | {
+        "evaluated_for": moment.isoformat(timespec="minutes"),
+    }

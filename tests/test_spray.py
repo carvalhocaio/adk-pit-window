@@ -27,7 +27,7 @@ def test_wet_bulb_matches_stull_reference_value() -> None:
     ],
 )
 def test_assess(weather: Weather, verdict: Verdict, reasons: tuple[str, ...]) -> None:
-    result = assess(weather)
+    result = assess(weather, inversion_risk=False)
 
     assert result.verdict is verdict
     assert result.reasons == reasons
@@ -42,3 +42,10 @@ def test_weather_rejects_impossible_readings(
 ) -> None:
     with pytest.raises(ValidationError):
         Weather(*values)
+
+
+def test_inversion_risk_downgrades_go_to_caution() -> None:
+    result = assess(Weather(26, 65, 6), inversion_risk=True)
+
+    assert result.verdict is Verdict.CAUTION
+    assert result.reasons == ("inversion_risk",)
