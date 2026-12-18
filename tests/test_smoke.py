@@ -1,5 +1,5 @@
-import app_name
+import adk_pit_window
 
 
 def test_version() -> None:
-    assert app_name.__version__ == "0.1.0"
+    assert adk_pit_window.__version__ == "0.1.0"
